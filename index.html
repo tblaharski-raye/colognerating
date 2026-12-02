@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cologne Ratings</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background-color: #f4f1ec; color: #2b2622; margin: 0; padding: 16px; }
+  h1 { color: #8a6d2f; font-size: 24px; text-align: center; margin: 8px 0 4px 0; }
+  .subtitle { text-align: center; color: #7a7066; font-size: 13px; margin-bottom: 12px; }
+  .status { text-align: center; font-size: 12px; color: #7a7066; margin-bottom: 12px; min-height: 16px; }
+  .status.err { color: #c0392b; font-weight: bold; }
+  .card { background-color: #ffffff; border-radius: 12px; padding: 16px; margin-bottom: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+  .card h2 { font-size: 16px; color: #8a6d2f; margin: 0 0 12px 0; }
+  label { display: block; font-size: 13px; font-weight: bold; color: #4a423a; margin-bottom: 4px; margin-top: 14px; }
+  input[type="text"] { width: 100%; padding: 10px; border: 1px solid #d9cfbf; border-radius: 8px; font-size: 15px; background-color: #fcfaf7; color: #2b2622; }
+  input[type="text"]:focus { outline: none; border-color: #8a6d2f; }
+  button { border: none; border-radius: 8px; padding: 12px 16px; font-size: 15px; font-weight: bold; cursor: pointer; }
+  .btn-primary { background-color: #8a6d2f; color: #ffffff; width: 100%; margin-top: 18px; }
+  .btn-primary:active { background-color: #6e5624; }
+  .btn-clear { background-color: #ffffff; color: #9c2f2f; border: 1px solid #8a6d2f; width: 100%; margin-top: 10px; }
+  .chip-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+  .chip { padding: 8px 12px; border-radius: 18px; border: 1px solid #d9cfbf; background-color: #fcfaf7; color: #4a423a; font-size: 13px; cursor: pointer; user-select: none; -webkit-user-select: none; }
+  .chip.on { background-color: #8a6d2f; border-color: #8a6d2f; color: #ffffff; }
+  .num-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+  .num { width: 42px; height: 42px; border-radius: 21px; border: 1px solid #d9cfbf; background-color: #fcfaf7; color: #4a423a; font-size: 15px; font-weight: bold; padding: 0; }
+  .num.on { background-color: #8a6d2f; border-color: #8a6d2f; color: #ffffff; }
+  .banner { background-color: #f1e7d0; color: #6e5624; font-weight: bold; font-size: 15px; padding: 10px 12px; border-radius: 8px; }
+  .error-msg { color: #c0392b; font-size: 13px; margin-top: 10px; display: none; }
+  .block { border-bottom: 1px solid #ece4d6; padding-bottom: 14px; margin-bottom: 14px; }
+  .block:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
+  .c-name { font-size: 17px; font-weight: bold; }
+  .c-brand { font-size: 13px; color: #7a7066; }
+  .c-avg { font-size: 13px; color: #8a6d2f; font-weight: bold; margin: 4px 0 8px 0; }
+  .entry { background-color: #faf7f2; border-radius: 8px; padding: 10px; margin-top: 8px; font-size: 13px; }
+  .entry-top { display: flex; justify-content: space-between; align-items: center; }
+  .entry-person { font-weight: bold; color: #4a423a; }
+  .entry-score { color: #8a6d2f; font-weight: bold; }
+  .entry-tags { margin-top: 4px; color: #4a423a; }
+  .entry-tags b { color: #7a7066; }
+  .delete-btn { background: none; border: none; color: #9c2f2f; font-size: 18px; padding: 0 0 0 8px; }
+  .empty-msg { text-align: center; color: #7a7066; font-size: 14px; padding: 20px 0; }
+</style>
+</head>
+<body>
+
+<h1>Cologne Ratings</h1>
+<div class="subtitle">Rate the scents. Find your signature.</div>
+<div class="status" id="status">Connecting...</div>
+
+<div class="card" id="pickCard">
+  <h2>Which Cologne?</h2>
+  <label for="nameInput">Cologne name</label>
+  <input type="text" id="nameInput" placeholder="e.g. Bleu de Chanel" list="nameList">
+  <datalist id="nameList"></datalist>
+  <label for="brandInput">Brand</label>
+  <input type="text" id="brandInput" placeholder="e.g. Chanel">
+  <div class="error-msg" id="pickError"></div>
+  <button class="btn-primary" id="startBtn">Start Rating This Cologne</button>
+</div>
+
+<div class="card" id="rateCard" style="display:none;">
+  <div class="banner" id="banner"></div>
+
+  <label for="personInput">Who's rating?</label>
+  <input type="text" id="personInput" placeholder="e.g. Tim" list="personList">
+  <datalist id="personList"></datalist>
+
+  <label>Scent (pick any)</label>
+  <div class="chip-row" id="scentChips"></div>
+
+  <label>Rating (1-10) <span id="ratingLabel"></span></label>
+  <div class="num-row" id="ratingRow"></div>
+
+  <label>When to wear (pick any)</label>
+  <div class="chip-row" id="wearChips"></div>
+
+  <div class="error-msg" id="errorMsg"></div>
+  <button class="btn-primary" id="addBtn">Add Rating</button>
+  <button class="btn-clear" id="changeBtn">Change Cologne</button>
+</div>
+
+<div class="card">
+  <h2>Rankings</h2>
+  <div id="results"></div>
+</div>
+
+<button class="btn-clear" id="clearBtn">Clear All Data</button>
+<div style="height:20px;"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+  var SUPABASE_URL = 'https://vtnxjheizurqardgreeq.supabase.co';
+  var SUPABASE_KEY = 'sb_publishable_A66c4wxUhVOD0k-xwnvUeA_iQmALjgW';
+
+  var SCENTS = ['Woody', 'Fresh', 'Citrus', 'Aquatic', 'Spicy', 'Sweet', 'Floral', 'Fruity', 'Musky', 'Leather', 'Smoky', 'Powdery', 'Aromatic', 'Vanilla'];
+  var WEARS = ['Everyday', 'Date night', 'Formal', 'Summer', 'Winter', 'Spring/Fall'];
+
+  var sb = null;
+  var colognes = [];
+  var people = [];
+  var ratings = [];
+  var current = null;
+  var selScents = [];
+  var selWears = [];
+  var selRating = 0;
+  var busy = false;
+  var reloadTimer = null;
+
+  function trim(s) { return s.replace(/^\s+|\s+$/g, ''); }
+
+  function indexOf(arr, val) {
+    for (var i = 0; i < arr.length; i++) { if (arr[i] === val) { return i; } }
+    return -1;
+  }
+
+  function toggle(arr, val) {
+    var i = indexOf(arr, val);
+    if (i === -1) { arr.push(val); } else { arr.splice(i, 1); }
+  }
+
+  function setStatus(msg, isErr) {
+    var el = document.getElementById('status');
+    el.textContent = msg;
+    el.className = isErr ? 'status err' : 'status';
+  }
+
+  function showErr(id, msg) {
+    var el = document.getElementById(id);
+    el.textContent = msg;
+    el.style.display = 'block';
+  }
+
+  function hideErr(id) {
+    document.getElementById(id).style.display = 'none';
+  }
+
+  function buildChips(containerId, options, selected) {
+    var c = document.getElementById(containerId);
+    c.innerHTML = '';
+    for (var i = 0; i < options.length; i++) {
+      var chip = document.createElement('span');
+      chip.className = 'chip';
+      chip.textContent = options[i];
+      chip.onclick = (function(el, opt) {
+        return function() {
+          toggle(selected, opt);
+          el.className = indexOf(selected, opt) === -1 ? 'chip' : 'chip on';
+        };
+      })(chip, options[i]);
+      c.appendChild(chip);
+    }
+  }
+
+  function buildNumbers() {
+    var row = document.getElementById('ratingRow');
+    row.innerHTML = '';
+    for (var i = 1; i <= 10; i++) {
+      var b = document.createElement('button');
+      b.className = 'num';
+      b.textContent = i;
+      b.onclick = (function(n) {
+        return function() { setRating(n); };
+      })(i);
+      row.appendChild(b);
+    }
+  }
+
+  function setRating(n) {
+    selRating = n;
+    var btns = document.getElementById('ratingRow').getElementsByTagName('button');
+    for (var i = 0; i < btns.length; i++) {
+      btns[i].className = (i + 1) === n ? 'num on' : 'num';
+    }
+    document.getElementById('ratingLabel').textContent = n ? n + '/10' : '';
+  }
+
+  function renderDatalists() {
+    var nameEl = document.getElementById('nameList');
+    nameEl.innerHTML = '';
+    var seen = {};
+    for (var i = 0; i < colognes.length; i++) {
+      var key = colognes[i].name.toLowerCase();
+      if (seen[key]) { continue; }
+      seen[key] = true;
+      var o = document.createElement('option');
+      o.value = colognes[i].name;
+      nameEl.appendChild(o);
+    }
+    var personEl = document.getElementById('personList');
+    personEl.innerHTML = '';
+    for (var j = 0; j < people.length; j++) {
+      var p = document.createElement('option');
+      p.value = people[j].name;
+      personEl.appendChild(p);
+    }
+  }
+
+  function findCologne(name, brand) {
+    var n = name.toLowerCase();
+    var b = brand.toLowerCase();
+    for (var i = 0; i < colognes.length; i++) {
+      if (colognes[i].name.toLowerCase() === n && colognes[i].brand.toLowerCase() === b) {
+        return colognes[i];
+      }
+    }
+    return null;
+  }
+
+  function personExists(name) {
+    var n = name.toLowerCase();
+    for (var i = 0; i < people.length; i++) {
+      if (people[i].name.toLowerCase() === n) { return true; }
+    }
+    return false;
+  }
+
+  function autofillBrand() {
+    var n = trim(document.getElementById('nameInput').value).toLowerCase();
+    for (var i = 0; i < colognes.length; i++) {
+      if (colognes[i].name.toLowerCase() === n) {
+        document.getElementById('brandInput').value = colognes[i].brand;
+        return;
+      }
+    }
+  }
+
+  function loadAll() {
+    return Promise.all([
+      sb.from('cologne_items').select('*').order('created_at', { ascending: true }),
+      sb.from('cologne_people').select('*').order('name', { ascending: true }),
+      sb.from('cologne_ratings').select('*').order('created_at', { ascending: false })
+    ]).then(function(res) {
+      for (var i = 0; i < res.length; i++) {
+        if (res[i].error) { throw new Error(res[i].error.message); }
+      }
+      colognes = res[0].data || [];
+      people = res[1].data || [];
+      ratings = res[2].data || [];
+      setStatus('Synced', false);
+      renderDatalists();
+      renderResults();
+      if (current) {
+        var still = false;
+        for (var k = 0; k < colognes.length; k++) {
+          if (colognes[k].id === current.id) { still = true; }
+        }
+        if (!still) {
+          changeCologne();
+          setStatus('That cologne was removed on another device.', true);
+        }
+      }
+    }).catch(function(err) {
+      setStatus('Could not load data: ' + err.message, true);
+    });
+  }
+
+  function scheduleReload() {
+    if (reloadTimer) { clearTimeout(reloadTimer); }
+    reloadTimer = setTimeout(function() { loadAll(); }, 250);
+  }
+
+  function subscribeRealtime() {
+    var tables = ['cologne_items', 'cologne_people', 'cologne_ratings'];
+    var channel = sb.channel('cologne-sync');
+    for (var i = 0; i < tables.length; i++) {
+      channel = channel.on('postgres_changes', { event: '*', schema: 'public', table: tables[i] }, scheduleReload);
+    }
+    channel.subscribe();
+  }
+
+  function enterRating(cologne) {
+    current = cologne;
+    document.getElementById('banner').textContent = 'Now rating: ' + cologne.name + ' by ' + cologne.brand;
+    document.getElementById('pickCard').style.display = 'none';
+    document.getElementById('rateCard').style.display = 'block';
+  }
+
+  function startRating() {
+    var name = trim(document.getElementById('nameInput').value);
+    var brand = trim(document.getElementById('brandInput').value);
+    if (name === '' || brand === '') {
+      showErr('pickError', 'Enter both the cologne name and brand.');
+      return;
+    }
+    hideErr('pickError');
+    var existing = findCologne(name, brand);
+    if (existing) {
+      enterRating(existing);
+      return;
+    }
+    if (busy) { return; }
+    busy = true;
+    sb.from('cologne_items').insert({ name: name, brand: brand }).select().single().then(function(r) {
+      busy = false;
+      if (r.error) {
+        showErr('pickError', 'Could not save cologne: ' + r.error.message);
+        return;
+      }
+      colognes.push(r.data);
+      renderDatalists();
+      enterRating(r.data);
+    });
+  }
+
+  function changeCologne() {
+    current = null;
+    document.getElementById('nameInput').value = '';
+    document.getElementById('brandInput').value = '';
+    document.getElementById('rateCard').style.display = 'none';
+    document.getElementById('pickCard').style.display = 'block';
+  }
+
+  function resetRateForm() {
+    document.getElementById('personInput').value = '';
+    selScents = [];
+    selWears = [];
+    buildChips('scentChips', SCENTS, selScents);
+    buildChips('wearChips', WEARS, selWears);
+    setRating(0);
+    hideErr('errorMsg');
+  }
+
+  function addRating() {
+    if (busy || !current) { return; }
+    var person = trim(document.getElementById('personInput').value);
+    if (person === '') { showErr('errorMsg', 'Enter who is rating.'); return; }
+    if (selRating === 0) { showErr('errorMsg', 'Pick a rating from 1 to 10.'); return; }
+    hideErr('errorMsg');
+    busy = true;
+
+    var payload = {
+      cologne_id: current.id,
+      person_name: person,
+      rating: selRating,
+      scents: selScents.slice(),
+      wears: selWears.slice()
+    };
+    var isNewPerson = !personExists(person);
+
+    sb.from('cologne_ratings').insert(payload).then(function(r) {
+      if (r.error) { throw new Error(r.error.message); }
+      if (isNewPerson) {
+        return sb.from('cologne_people').insert({ name: person }).then(function(pr) {
+          if (pr.error && pr.error.code !== '23505') { throw new Error(pr.error.message); }
+        });
+      }
+    }).then(function() {
+      busy = false;
+      resetRateForm();
+      return loadAll();
+    }).catch(function(err) {
+      busy = false;
+      showErr('errorMsg', 'Could not save rating: ' + err.message);
+    });
+  }
+
+  function deleteRating(id) {
+    sb.from('cologne_ratings').delete().eq('id', id).then(function(r) {
+      if (r.error) {
+        setStatus('Could not delete: ' + r.error.message, true);
+        return;
+      }
+      loadAll();
+    });
+  }
+
+  function makeDiv(cls, text) {
+    var d = document.createElement('div');
+    d.className = cls;
+    d.textContent = text;
+    return d;
+  }
+
+  function renderResults() {
+    var box = document.getElementById('results');
+    box.innerHTML = '';
+
+    var byId = {};
+    for (var c = 0; c < colognes.length; c++) { byId[colognes[c].id] = colognes[c]; }
+
+    var groups = {};
+    var keys = [];
+    for (var i = 0; i < ratings.length; i++) {
+      var r = ratings[i];
+      var item = byId[r.cologne_id];
+      if (!item) { continue; }
+      if (!groups[r.cologne_id]) {
+        groups[r.cologne_id] = { name: item.name, brand: item.brand, entries: [], sum: 0 };
+        keys.push(r.cologne_id);
+      }
+      groups[r.cologne_id].entries.push(r);
+      groups[r.cologne_id].sum += r.rating;
+    }
+
+    if (keys.length === 0) {
+      box.appendChild(makeDiv('empty-msg', 'No ratings yet. Pick a cologne above.'));
+      return;
+    }
+
+    var list = [];
+    for (var j = 0; j < keys.length; j++) {
+      var g = groups[keys[j]];
+      g.avg = g.sum / g.entries.length;
+      list.push(g);
+    }
+    list.sort(function(a, b) { return b.avg - a.avg; });
+
+    for (var m = 0; m < list.length; m++) {
+      var grp = list[m];
+      var block = document.createElement('div');
+      block.className = 'block';
+      block.appendChild(makeDiv('c-name', (m + 1) + '. ' + grp.name));
+      block.appendChild(makeDiv('c-brand', grp.brand));
+      block.appendChild(makeDiv('c-avg', 'Average: ' + grp.avg.toFixed(1) + '/10 (' + grp.entries.length + ' rating' + (grp.entries.length > 1 ? 's' : '') + ')'));
+
+      var sorted = grp.entries.slice().sort(function(a, b) {
+        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+      });
+      for (var n = 0; n < sorted.length; n++) {
+        var e = sorted[n];
+        var entry = document.createElement('div');
+        entry.className = 'entry';
+
+        var top = document.createElement('div');
+        top.className = 'entry-top';
+        var who = makeDiv('entry-person', e.person_name);
+        var right = document.createElement('div');
+        var sc = document.createElement('span');
+        sc.className = 'entry-score';
+        sc.textContent = e.rating + '/10';
+        var del = document.createElement('button');
+        del.className = 'delete-btn';
+        del.innerHTML = '&#10005;';
+        del.onclick = (function(id) { return function() { deleteRating(id); }; })(e.id);
+        right.appendChild(sc);
+        right.appendChild(del);
+        top.appendChild(who);
+        top.appendChild(right);
+        entry.appendChild(top);
+
+        if (e.scents && e.scents.length > 0) {
+          var s1 = document.createElement('div');
+          s1.className = 'entry-tags';
+          s1.innerHTML = '<b>Scent:</b> ';
+          s1.appendChild(document.createTextNode(e.scents.join(', ')));
+          entry.appendChild(s1);
+        }
+        if (e.wears && e.wears.length > 0) {
+          var s2 = document.createElement('div');
+          s2.className = 'entry-tags';
+          s2.innerHTML = '<b>Wear:</b> ';
+          s2.appendChild(document.createTextNode(e.wears.join(', ')));
+          entry.appendChild(s2);
+        }
+        block.appendChild(entry);
+      }
+      box.appendChild(block);
+    }
+  }
+
+  function clearAll() {
+    if (!window.confirm('Delete all ratings, names and colognes for everyone? This cannot be undone.')) { return; }
+    if (busy) { return; }
+    busy = true;
+    sb.from('cologne_ratings').delete().not('id', 'is', null).then(function(r) {
+      if (r.error) { throw new Error(r.error.message); }
+      return sb.from('cologne_items').delete().not('id', 'is', null);
+    }).then(function(r) {
+      if (r.error) { throw new Error(r.error.message); }
+      return sb.from('cologne_people').delete().not('id', 'is', null);
+    }).then(function(r) {
+      if (r.error) { throw new Error(r.error.message); }
+      busy = false;
+      changeCologne();
+      resetRateForm();
+      return loadAll();
+    }).catch(function(err) {
+      busy = false;
+      setStatus('Could not clear data: ' + err.message, true);
+    });
+  }
+
+  function init() {
+    buildNumbers();
+    resetRateForm();
+    document.getElementById('startBtn').onclick = startRating;
+    document.getElementById('changeBtn').onclick = changeCologne;
+    document.getElementById('addBtn').onclick = addRating;
+    document.getElementById('clearBtn').onclick = clearAll;
+    document.getElementById('nameInput').onchange = autofillBrand;
+    document.getElementById('nameInput').oninput = autofillBrand;
+    renderResults();
+
+    if (!window.supabase) {
+      setStatus('Could not load the Supabase library. Check your connection.', true);
+      return;
+    }
+    sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    loadAll().then(subscribeRealtime);
+  }
+
+  init();
+</script>
+</body>
+</html>
