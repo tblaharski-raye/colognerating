@@ -41,6 +41,12 @@
   .entry-tags b { color: #7a7066; }
   .delete-btn { background: none; border: none; color: #9c2f2f; font-size: 18px; padding: 0 0 0 8px; }
   .empty-msg { text-align: center; color: #7a7066; font-size: 14px; padding: 20px 0; }
+  .pick-item { display: flex; justify-content: space-between; align-items: center; background-color: #faf7f2; border: 1px solid #ece4d6; border-radius: 8px; padding: 12px; margin-bottom: 8px; cursor: pointer; }
+  .pick-item:active { background-color: #f1e7d0; }
+  .pick-name { font-size: 15px; font-weight: bold; color: #2b2622; }
+  .pick-brand { font-size: 12px; color: #7a7066; margin-top: 2px; }
+  .pick-count { font-size: 12px; color: #8a6d2f; font-weight: bold; white-space: nowrap; margin-left: 10px; }
+  .divider-label { font-size: 13px; font-weight: bold; color: #8a6d2f; margin: 18px 0 0 0; padding-top: 14px; border-top: 1px solid #ece4d6; }
 </style>
 </head>
 <body>
@@ -51,6 +57,9 @@
 
 <div class="card" id="pickCard">
   <h2>Which Cologne?</h2>
+  <div id="pickList"></div>
+
+  <div class="divider-label">Or add a new cologne</div>
   <label for="nameInput">Cologne name</label>
   <input type="text" id="nameInput" placeholder="e.g. Bleu de Chanel" list="nameList">
   <datalist id="nameList"></datalist>
@@ -176,6 +185,57 @@
     document.getElementById('ratingLabel').textContent = n ? n + '/10' : '';
   }
 
+  function makeDiv(cls, text) {
+    var d = document.createElement('div');
+    d.className = cls;
+    d.textContent = text;
+    return d;
+  }
+
+  function renderPickList() {
+    var box = document.getElementById('pickList');
+    box.innerHTML = '';
+
+    if (colognes.length === 0) {
+      box.appendChild(makeDiv('empty-msg', 'No colognes yet. Add the first one below.'));
+      return;
+    }
+
+    var counts = {};
+    for (var r = 0; r < ratings.length; r++) {
+      var cid = ratings[r].cologne_id;
+      counts[cid] = (counts[cid] || 0) + 1;
+    }
+
+    var sorted = colognes.slice().sort(function(a, b) {
+      var an = a.name.toLowerCase();
+      var bn = b.name.toLowerCase();
+      if (an < bn) { return -1; }
+      if (an > bn) { return 1; }
+      return 0;
+    });
+
+    for (var i = 0; i < sorted.length; i++) {
+      var item = sorted[i];
+      var row = document.createElement('div');
+      row.className = 'pick-item';
+
+      var left = document.createElement('div');
+      left.appendChild(makeDiv('pick-name', item.name));
+      left.appendChild(makeDiv('pick-brand', item.brand));
+
+      var n = counts[item.id] || 0;
+      var right = makeDiv('pick-count', n + (n === 1 ? ' rating' : ' ratings'));
+
+      row.appendChild(left);
+      row.appendChild(right);
+      row.onclick = (function(c) {
+        return function() { enterRating(c); };
+      })(item);
+      box.appendChild(row);
+    }
+  }
+
   function renderDatalists() {
     var nameEl = document.getElementById('nameList');
     nameEl.innerHTML = '';
@@ -195,6 +255,7 @@
       p.value = people[j].name;
       personEl.appendChild(p);
     }
+    renderPickList();
   }
 
   function findCologne(name, brand) {
@@ -275,6 +336,7 @@
     document.getElementById('banner').textContent = 'Now rating: ' + cologne.name + ' by ' + cologne.brand;
     document.getElementById('pickCard').style.display = 'none';
     document.getElementById('rateCard').style.display = 'block';
+    window.scrollTo(0, 0);
   }
 
   function startRating() {
@@ -364,13 +426,6 @@
       }
       loadAll();
     });
-  }
-
-  function makeDiv(cls, text) {
-    var d = document.createElement('div');
-    d.className = cls;
-    d.textContent = text;
-    return d;
   }
 
   function renderResults() {
@@ -491,6 +546,7 @@
     document.getElementById('clearBtn').onclick = clearAll;
     document.getElementById('nameInput').onchange = autofillBrand;
     document.getElementById('nameInput').oninput = autofillBrand;
+    renderPickList();
     renderResults();
 
     if (!window.supabase) {
